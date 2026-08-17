@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presenter — Atlas of the Sound of the Body</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="present-style.css">
+</head>
+<body class="presenter">
+
+  <div class="presenter-top">
+    <span>Atlas of the Sound of the Body — presenter view</span>
+    <span class="status disconnected" id="status">projector not connected</span>
+  </div>
+
+  <div class="presenter-main">
+    <div class="presenter-current">
+      <div class="tag">now</div>
+      <div id="currentSlide"></div>
+    </div>
+
+    <div class="presenter-side">
+      <div class="presenter-next">
+        <div class="tag">next</div>
+        <div id="nextSlide"></div>
+      </div>
+      <div class="presenter-notes">
+        <div class="tag">speaker notes</div>
+        <div class="text" id="notesText"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="presenter-bottom">
+    <div class="nav-buttons">
+      <button id="btnPrev">&larr; prev</button>
+      <button id="btnNext">next &rarr;</button>
+    </div>
+    <div class="slide-counter" id="counter"></div>
+    <div class="open-projector" id="openProjector">open projector window &#8599;</div>
+  </div>
+
+  <script src="presentation-data.js"></script>
+  <script src="present-core.js"></script>
+  <script>
+    const currentEl = document.getElementById("currentSlide");
+    const nextEl = document.getElementById("nextSlide");
+    const notesEl = document.getElementById("notesText");
+    const counterEl = document.getElementById("counter");
+    const statusEl = document.getElementById("status");
+    const btnPrev = document.getElementById("btnPrev");
+    const btnNext = document.getElementById("btnNext");
+
+    function onSlideChange(index){
+      const slide = SLIDES[index];
+      const nextSlide = SLIDES[index + 1];
+
+      renderSlideInto(currentEl, slide);
+
+      nextEl.innerHTML = "";
+      if(nextSlide){
+        const t = document.createElement("div");
+        t.className = "s-title";
+        t.textContent = nextSlide.title || "(untitled)";
+        nextEl.appendChild(t);
+        if(nextSlide.body){
+          const b = document.createElement("div");
+          b.className = "s-body";
+          b.innerHTML = nextSlide.body;
+          nextEl.appendChild(b);
+        }
+      } else {
+        nextEl.innerHTML = '<div class="s-body" style="color:#555;font-style:italic;">— end of deck —</div>';
+      }
+
+      const hasNotes = slide.notes && slide.notes.trim().length > 0;
+      notesEl.className = hasNotes ? "text" : "text empty";
+      notesEl.textContent = hasNotes ? slide.notes : "— no notes for this slide —";
+
+      counterEl.textContent = `${index + 1} / ${SLIDES.length}`;
+      btnPrev.disabled = index === 0;
+      btnNext.disabled = index === SLIDES.length - 1;
+
+      localStorage.setItem("atlas-presentation-index", String(index));
+    }
+
+    btnPrev.addEventListener("click", prev);
+    btnNext.addEventListener("click", next);
+
+    document.addEventListener("keydown", (e) => {
+      if(e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); next(); }
+      if(e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); prev(); }
+    });
+
+    document.getElementById("openProjector").addEventListener("click", () => {
+      window.open("projector.html", "atlas-projector", "width=1280,height=720");
+    });
+
+    let connected = false;
+    function setConnected(v){
+      connected = v;
+      statusEl.textContent = v ? "projector connected" : "projector not connected";
+      statusEl.className = "status " + (v ? "connected" : "disconnected");
+    }
+
+    channel.onmessage = (ev) => {
+      if(ev.data.type === "PROJECTOR_HELLO"){
+        setConnected(true);
+        broadcastGoto(currentIndex);
+      }
+    };
+
+    // resume from last position if reopened
+    const saved = localStorage.getItem("atlas-presentation-index");
+    goto(saved ? parseInt(saved, 10) : 0, { broadcast: false });
+    onSlideChange(currentIndex);
+  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atlas of the Sound of the Body</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="present-style.css">
+</head>
+<body class="projector">
+
+  <div class="click-zone prev" id="zonePrev"></div>
+  <div class="click-zone next" id="zoneNext"></div>
+
+  <div id="slideRoot"></div>
+  <div class="slide-counter" id="counter"></div>
+
+  <script src="presentation-data.js"></script>
+  <script src="present-core.js"></script>
+  <script>
+    const slideRoot = document.getElementById("slideRoot");
+    const counterEl = document.getElementById("counter");
+
+    function onSlideChange(index){
+      const slide = SLIDES[index];
+      const wrap = document.createElement("div");
+      wrap.className = "slide active kind-" + (slide.kind || "content");
+      renderSlideInto(wrap, slide);
+      slideRoot.innerHTML = "";
+      slideRoot.appendChild(wrap);
+      counterEl.textContent = `${index + 1} / ${SLIDES.length}`;
+    }
+
+    document.getElementById("zonePrev").addEventListener("click", prev);
+    document.getElementById("zoneNext").addEventListener("click", next);
+
+    document.addEventListener("keydown", (e) => {
+      if(e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { e.preventDefault(); next(); }
+      if(e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); prev(); }
+      if(e.key === "f" || e.key === "F"){
+        if(!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+      }
+    });
+
+    channel.onmessage = (ev) => {
+      if(ev.data.type === "GOTO"){
+        goto(ev.data.index, { broadcast: false });
+      }
+    };
+
+    channel.postMessage({ type: "PROJECTOR_HELLO" });
+
+    // fallback: se non arriva risposta dal presenter entro 400ms (es. presenter non ancora aperto),
+    // riparte da dove era rimasto in locale (localStorage) o da 0
+    setTimeout(() => {
+      if(!slideRoot.firstChild){
+        const saved = localStorage.getItem("atlas-presentation-index");
+        goto(saved ? parseInt(saved, 10) : 0, { broadcast: false });
+      }
+    }, 400);
+  </script>
+</body>
+</html>
